@@ -7,7 +7,6 @@ export const en = {
   'app.subtitle': 'for Navidrome',
   'common.change': 'Change',
   'common.cancel': 'Cancel',
-  'common.back': '← Back',
   'common.missing': 'missing',
   'common.retry': 'Retry',
   'common.dismiss': 'Dismiss',
@@ -21,7 +20,6 @@ export const en = {
   'n.albums': { one: '{n} album', other: '{n} albums' },
   'n.occurrences': { one: '{n} occurrence', other: '{n} occurrences' },
   'n.replacements': { one: '{n} replacement', other: '{n} replacements' },
-  'n.entries': { one: '{n} entry', other: '{n} entries' },
   'n.problems': { one: '{n} problem', other: '{n} problems' },
   'n.matches': { one: '{n} match', other: '{n} matches' },
   'n.toCheck': { one: '{n} to check', other: '{n} to check' },
@@ -29,7 +27,6 @@ export const en = {
   'n.manual': { one: '{n} manual', other: '{n} manual' },
   'n.skipped': { one: '{n} skipped', other: '{n} skipped' },
   'n.missingTracks': { one: '{n} missing track', other: '{n} missing tracks' },
-  'n.otherCandidates': { one: '{n} other candidate', other: '{n} other candidates' },
 
   // login
   'login.lead': 'Replace a track, or a whole album, by another release in all your Navidrome playlists. Preview first, undo anytime.',
@@ -45,10 +42,28 @@ export const en = {
   'login.warnNoNative':
     'The Navidrome native API (/api) is not reachable, only the Subsonic API. Missing files cannot be listed, and playlists that contain missing files cannot be modified.',
 
-  // tabs
-  'tab.track': 'Track → track',
-  'tab.album': 'Album → album',
-  'tab.restore': 'Restore',
+  // shell
+  'acct.server': 'Server',
+  'acct.source': 'Source code',
+  'lib.new': 'New replacement',
+  'lib.toFix': 'To fix',
+  'lib.nothing': 'No missing files. Nothing to fix.',
+  'lib.adminOnly': 'Albums with missing files are listed for administrators only.',
+  'lib.noNative': 'Missing files cannot be listed: the Navidrome native API is not reachable.',
+  'start.title': 'New replacement',
+  'start.lead': 'Swap tracks for other versions in every playlist you own. You see what will change before anything is written.',
+  'start.track': 'Replace a track',
+  'start.trackHint': 'One track by another version, everywhere it appears.',
+  'start.album': 'Replace an album',
+  'start.albumHint': 'Every track of a release by another one, paired automatically.',
+  'start.restore': 'Restore a backup',
+  'start.restoreHint': 'Put playlists back as they were before a replacement.',
+  'track.title': 'Replace a track',
+  'track.lead': 'Pick the track to replace, then its new version.',
+  'album.title': 'Replace an album',
+  'album.lead': 'Pick the old release and the new one: tracks are paired by disc, number and title.',
+  'restore.title': 'Restore a backup',
+  'impact.back': 'Back',
 
   // search
   'search.placeholderAlbum': 'Album or artist name…',
@@ -56,8 +71,6 @@ export const en = {
   'search.noResults': 'No results',
 
   // track mode
-  'track.old': 'Old track',
-  'track.new': 'New track',
   'track.oldLabel': 'Track to replace',
   'track.newLabel': 'Replacement track',
   'track.same': 'This is the same track.',
@@ -65,8 +78,6 @@ export const en = {
   'track.preview': 'Preview impact',
 
   // album mode
-  'album.old': 'Old release',
-  'album.new': 'New release',
   'album.oldLabel': 'Album to replace',
   'album.newLabel': 'Replacement album',
   'album.nativeOnly': 'Albums whose files are already missing can only be found through the Navidrome login (native API).',
@@ -79,16 +90,9 @@ export const en = {
   'album.searchingTracks': 'Searching each track',
   'album.severalReleases': 'several releases',
   'album.noTrackFound': 'None of these tracks was found on another album.',
-  'pairs.old': 'Old track',
-  'pairs.status': 'Status',
-  'pairs.new': 'New track',
   'pairs.skip': '— Skip this track —',
   'pairs.replacementFor': 'Replacement for {title}',
-  'status.ok': 'match',
   'status.uncertain': 'check',
-  'status.unmatched': 'no match',
-  'status.manual': 'manual',
-  'status.skipped': 'skipped',
   'reason.position': 'Position differs (disc {d1} track {t1} → disc {d2} track {t2})',
   'reason.title': 'Title differs',
   'reason.none': 'No matching track in the new release',
@@ -97,26 +101,16 @@ export const en = {
   'reason.duration': 'Duration differs by {seconds} s',
 
   // suggestions
-  'sugg.title': 'Suggestions',
-  'sugg.withMissing': '{albums} with missing files',
-  'sugg.looking': 'looking for replacements…',
   'sugg.refresh': 'Refresh',
-  'sugg.hide': 'Hide',
-  'sugg.show': 'Show',
-  'sugg.showFewer': 'Show fewer',
-  'sugg.showAll': 'Show all {n}',
   'sugg.loadError': 'Could not load suggestions from missing files: {message}',
   'sugg.checking': 'Checking for missing files…',
   'sugg.noAlbum': '(no album)',
   'sugg.searching': 'searching…',
   'sugg.failed': 'search failed',
   'sugg.none': 'no replacement found',
-  'sugg.use': 'Use',
   'sugg.tracksFrom': 'tracks from {albums}',
-  'sugg.pick': 'Pick by hand',
 
   // impact
-  'impact.title': 'Impact: {label}',
   'impact.scanned': { one: 'Scanned {n} playlist you own.', other: 'Scanned {n} playlists you own.' },
   'impact.notOwned': { one: '{n} playlist owned by others skipped.', other: '{n} playlists owned by others skipped.' },
   'impact.readonly': { one: '{n} smart or synced playlist skipped (read-only).', other: '{n} smart or synced playlists skipped (read-only).' },
@@ -134,8 +128,6 @@ export const en = {
   'fav.checking': 'Checking favorites…',
   'impact.inTotal': '{tracks} in total',
   'impact.details': 'Details',
-  'impact.colOld': 'Old',
-  'impact.colNew': 'New',
   'impact.duplicates': {
     one: '{n} new track is already in this playlist: {titles}. Replacing will create duplicates.',
     other: '{n} new tracks are already in this playlist: {titles}. Replacing will create duplicates.',
@@ -166,7 +158,7 @@ export const en = {
   'report.replaced': { one: '{n} entry replaced, verified', other: '{n} entries replaced, verified' },
   'report.backupTitle': 'Backup and undo',
   'report.backupBody':
-    'The original content of {playlists} was saved before any change. Download it to restore later from the Restore tab, even after closing this page.',
+    'The original content of {playlists} was saved before any change. Download it to restore it later with “Restore a backup”, even after closing this page.',
   'report.download': 'Download backup (JSON)',
   'report.undo': 'Undo',
   'report.undoConfirm': 'Restore {playlists} to their content before the change?',

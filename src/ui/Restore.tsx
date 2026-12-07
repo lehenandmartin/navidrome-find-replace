@@ -4,9 +4,10 @@ import { backupWarnings, parseBackup, type BackupFile } from '../core/backup'
 import { removeAddedFavorites, restoreBackup, type FavoritesResult, type RestoreResult } from '../core/workflow'
 import { FavoritesUndone, RestoreResults } from './Report'
 import { getLocale, t, tn } from '../i18n'
-import { ErrorBox, ProgressBar } from './util'
+import { Cover } from './Cover'
+import { ErrorBox, PageHead, ProgressBar } from './util'
 
-export function Restore({ client }: { client: Navidrome }) {
+export function Restore({ client, onBack }: { client: Navidrome; onBack: () => void }) {
   const [backup, setBackup] = useState<BackupFile | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [error, setError] = useState<unknown>(null)
@@ -55,28 +56,30 @@ export function Restore({ client }: { client: Navidrome }) {
   const favIds = removeFavorites ? backupFavorites : []
   const warnings = backup ? backupWarnings(backup, { server: client.session.serverUrl, username: client.session.username }) : []
 
+  const statusClass = (st: string) => (st === 'restored' ? 'ok' : st === 'unchanged' ? 'warn' : 'error')
+
   return (
-    <section class="stack">
-      <p>{t('restore.intro')}</p>
-      <label>
-        {t('restore.file')}
+    <section class="page page-narrow">
+      <PageHead title={t('restore.title')} lead={t('restore.intro')} onBack={onBack} />
+      <label class="panel file-input">
+        <span class="row-label">{t('restore.file')}</span>
         <input type="file" accept="application/json,.json" onChange={onFile} />
       </label>
       <ErrorBox error={error} />
       {backup && (
-        <div class="card stack">
-          <p>
+        <>
+          <p class="small muted">
             {t('restore.from', { date: new Date(backup.createdAt).toLocaleString(getLocale()), playlists: tn('n.playlists', backup.playlists.length) })}
           </p>
           {warnings.map((w) => (
-            <div class="notice notice-warn" key={w}>
+            <p class="field-warn" key={w}>
               {w}
-            </div>
+            </p>
           ))}
-          <ul class="plain">
+          <ul class="list">
             {backup.playlists.map((p) => (
-              <li key={p.id}>
-                <label class="check">
+              <li key={p.id} class="list-row">
+                <label class="check list-main with-cover">
                   <input
                     type="checkbox"
                     checked={selected.has(p.id)}
@@ -87,39 +90,51 @@ export function Restore({ client }: { client: Navidrome }) {
                       setSelected(n)
                     }}
                   />
-                  {p.name} <span class="dim small">({tn('n.tracks', p.trackIds.length)})</span>
+                  <Cover client={client} id={`pl-${p.id}`} label={p.name} size={40} />
+                  <span class="list-text">
+                    <span class="list-title">{p.name}</span>
+                    <span class="list-tracks">{tn('n.tracks', p.trackIds.length)}</span>
+                  </span>
                 </label>
               </li>
             ))}
           </ul>
           {backupFavorites.length > 0 && (
-            <label class="check">
-              <input type="checkbox" checked={removeFavorites} onChange={(e) => setRemoveFavorites(e.currentTarget.checked)} />★{' '}
+            <label class="check small">
+              <input type="checkbox" checked={removeFavorites} onChange={(e) => setRemoveFavorites(e.currentTarget.checked)} />
               {tn('restore.favorites', backupFavorites.length)}
             </label>
           )}
-          {!confirming ? (
-            <div class="actions">
-              <button class="primary" disabled={(selected.size === 0 && favIds.length === 0) || !!progress} onClick={() => setConfirming(true)}>
+          {confirming ? (
+            <div class="confirm">
+              {selected.size > 0 && <p>{t('restore.confirm', { playlists: tn('n.playlists', selected.size) })}</p>}
+              {favIds.length > 0 && <p>{tn('report.undoFavorites', favIds.length)}</p>}
+              <div class="inline-row">
+                <button type="button" class="btn btn-primary" onClick={run}>
+                  {t('restore.yes')}
+                </button>
+                <button type="button" class="btn btn-quiet" onClick={() => setConfirming(false)}>
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div class="page-foot">
+              <span />
+              <button
+                type="button"
+                class="btn btn-primary"
+                disabled={(selected.size === 0 && favIds.length === 0) || !!progress}
+                onClick={() => setConfirming(true)}
+              >
                 {t('restore.button', { playlists: tn('n.playlists', selected.size) })}
               </button>
             </div>
-          ) : (
-            <div class="confirm">
-              {selected.size > 0 && <p>{t('restore.confirm', { playlists: tn('n.playlists', selected.size) })}</p>}
-              {favIds.length > 0 && <p>★ {tn('report.undoFavorites', favIds.length)}</p>}
-              <div class="actions">
-                <button class="primary" onClick={run}>
-                  {t('restore.yes')}
-                </button>
-                <button onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
-              </div>
-            </div>
           )}
           {progress && <ProgressBar {...progress} />}
-          {results && <RestoreResults results={results} />}
+          {results && <RestoreResults results={results} statusClass={statusClass} />}
           {favResult && <FavoritesUndone result={favResult} />}
-        </div>
+        </>
       )}
     </section>
   )

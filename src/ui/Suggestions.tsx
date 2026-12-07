@@ -9,7 +9,8 @@ import { coverage, restrictMatch, type MultiMatch } from '../core/trackmatch'
 import type { AlbumSummary } from '../core/types'
 import type { AlbumPrefill } from './AlbumMode'
 import { t, tn } from '../i18n'
-import { Badge, Cover } from './util'
+import { Plus, RefreshCw } from 'lucide-preact'
+import { Cover } from './Cover'
 import { useHandled } from './handled'
 
 interface Candidate {
@@ -89,8 +90,6 @@ export function useSuggestions(client: Navidrome, enabled: boolean): Suggestions
   return { rows, loading, error, reload }
 }
 
-const COLLAPSED_COUNT = 3
-
 /** The row without the tracks already replaced this session, or null when nothing is left. */
 function remaining(row: Row, handled: ReadonlySet<string>): Row | null {
   const tracks = row.missing.tracks.filter((t) => !handled.has(t.id))
@@ -106,70 +105,10 @@ function remaining(row: Row, handled: ReadonlySet<string>): Row | null {
   return { ...row, missing: { ...row.missing, tracks }, tracks: multi }
 }
 
-/** Shown above the tabs. Renders nothing when there are no missing files. */
-export function SuggestionsPanel({ client, state, onUse }: { client: Navidrome; state: SuggestionsState; onUse: (p: AlbumPrefill) => void }) {
-  const [showAll, setShowAll] = useState(false)
-  const [hidden, setHidden] = useState(false)
-  const { rows: allRows, loading, error, reload } = state
-  const handled = useHandled()
-  const rows = allRows?.flatMap((r) => remaining(r, handled) ?? []) ?? null
-
-  if (error) {
-    return (
-      <p class="fine">
-        {t('sugg.loadError', { message: describeError(error).message })}{' '}
-        <button class="link" onClick={reload}>
-          {t('common.retry')}
-        </button>
-      </p>
-    )
-  }
-  if (!rows) return loading ? <p class="fine">{t('sugg.checking')}</p> : null
-  if (rows.length === 0) return null
-
-  const visible = showAll ? rows : rows.slice(0, COLLAPSED_COUNT)
-  return (
-    <section class="card suggest-panel stack" aria-label={t('sugg.title')}>
-      <div class="row-between">
-        <div>
-          <strong>{t('sugg.title')}</strong>{' '}
-          <Badge kind="warn">{t('sugg.withMissing', { albums: tn('n.albums', rows.length) })}</Badge>
-          {loading && <span class="dim small"> · {t('sugg.looking')}</span>}
-        </div>
-        <div class="actions">
-          <button class="link" onClick={reload} disabled={loading}>
-            {t('sugg.refresh')}
-          </button>
-          <button class="link" onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
-            {hidden ? t('sugg.show') : t('sugg.hide')}
-          </button>
-        </div>
-      </div>
-      {!hidden && (
-        <>
-          <ul class="suggestions">
-            {visible.map((r) => (
-              <SuggestionRow key={r.missing.albumId || r.missing.album} client={client} row={r} onUse={onUse} />
-            ))}
-          </ul>
-          {rows.length > COLLAPSED_COUNT && (
-            <button class="link" onClick={() => setShowAll(!showAll)}>
-              {showAll ? t('sugg.showFewer') : t('sugg.showAll', { n: rows.length })}
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
-function SuggestionRow({ client, row, onUse }: { client: Navidrome; row: Row; onUse: (p: AlbumPrefill) => void }) {
+/** The prefill for the album page: best single album, or the track-by-track match when it covers more. */
+export function prefillFor(row: Row): AlbumPrefill {
   const { missing } = row
-  const [bestAlbum, ...otherAlbums] = row.candidates
-  // Track by track wins when it replaces more tracks than the best single album.
-  const tracksFirst = !!row.tracks && row.tracks.found > (bestAlbum?.found ?? 0)
-  const best = tracksFirst ? undefined : bestAlbum
-  const others = tracksFirst ? row.candidates : otherAlbums
+  const best = row.candidates[0]
   const oldAlbum: AlbumSummary = {
     id: missing.albumId,
     name: missing.album,
@@ -179,64 +118,99 @@ function SuggestionRow({ client, row, onUse }: { client: Navidrome; row: Row; on
     coverArt: missing.albumId ? `al-${missing.albumId}` : undefined,
     missing: true,
   }
-  const use = (c?: Candidate) => onUse({ oldAlbum, oldTracks: missing.tracks, newAlbum: c?.album })
-  const useTracks = () => onUse({ oldAlbum, oldTracks: missing.tracks, multi: row.tracks!.match })
+  if (tracksFirst(row)) return { oldAlbum, oldTracks: missing.tracks, multi: row.tracks!.match }
+  return { oldAlbum, oldTracks: missing.tracks, newAlbum: best?.album }
+}
+
+/** Track by track wins when it replaces more tracks than the best single album. */
+function tracksFirst(row: Row): boolean {
+  return !!row.tracks && row.tracks.found > (row.candidates[0]?.found ?? 0)
+}
+
+/** What the row proposes, in a few words. */
+function proposal(row: Row): { text: string; warn?: boolean } {
+  if (row.state === 'searching') return { text: t('sugg.searching') }
+  if (row.state === 'error') return { text: t('sugg.failed'), warn: true }
+  if (tracksFirst(row)) {
+    const tr = row.tracks!
+    return { text: `${t('sugg.tracksFrom', { albums: tn('n.albums', tr.albums.length) })} · ${tr.found}/${tr.total}`, warn: tr.found < tr.total }
+  }
+  const best = row.candidates[0]
+  if (best) return { text: `→ ${best.album.name}${best.album.year ? ` (${best.album.year})` : ''}`, warn: best.score <= 0.8 }
+  return { text: t('sugg.none'), warn: true }
+}
+
+interface SidebarProps {
+  client: Navidrome
+  state: SuggestionsState
+  /** Albums with missing files are only listed for administrators, through the native API. */
+  canList: boolean
+  activeAlbumId?: string
+  creating: boolean
+  onOpen: (p: AlbumPrefill) => void
+  onNew: () => void
+}
+
+/** Left column: a new replacement, then the albums whose files went missing, with what could replace them. */
+export function Sidebar({ client, state, canList, activeAlbumId, creating, onOpen, onNew }: SidebarProps) {
+  const { rows: allRows, loading, error, reload } = state
+  const handled = useHandled()
+  const rows = allRows?.flatMap((r) => remaining(r, handled) ?? []) ?? null
 
   return (
-    <li class="suggestion">
-      <div class="media-row">
-        <Cover client={client} id={oldAlbum.coverArt} size={40} />
-        <div class="media-text">
-          <div class="media-title">
-            {missing.album || t('sugg.noAlbum')} <span class="dim small">{tn('n.missingTracks', missing.tracks.length)}</span>
-          </div>
-          <div class="media-sub">
-            {[missing.artist, missing.year].filter(Boolean).join(' · ')}
-            {row.state === 'searching' && ` · ${t('sugg.searching')}`}
-            {row.state === 'error' && ` · ${t('sugg.failed')}`}
-            {row.state === 'done' && !best && !tracksFirst && ` · ${t('sugg.none')}`}
-            {tracksFirst && (
-              <>
-                {' → '}
-                <strong>{t('sugg.tracksFrom', { albums: tn('n.albums', row.tracks!.albums.length) })}</strong>{' '}
-                <Badge kind={row.tracks!.found === row.tracks!.total ? 'ok' : 'warn'}>
-                  {row.tracks!.found}/{row.tracks!.total}
-                </Badge>
-                <div class="dim small">{row.tracks!.albums.join(', ')}</div>
-              </>
-            )}
-            {best && (
-              <>
-                {' → '}
-                <strong>{best.album.name}</strong>
-                {best.album.year ? ` (${best.album.year})` : ''}{' '}
-                <Badge kind={best.score > 0.8 ? 'ok' : 'warn'}>{Math.round(best.score * 100)}%</Badge>
-              </>
-            )}
-          </div>
-          {others.length > 0 && (
-            <details class="small">
-              <summary>{tn('n.otherCandidates', others.length)}</summary>
-              <ul class="plain">
-                {others.map((c) => (
-                  <li key={c.album.id}>
-                    <button class="link" onClick={() => use(c)}>
-                      {c.album.name}
-                    </button>{' '}
-                    <span class="dim">
-                      {[c.album.artist, c.album.year, `${Math.round(c.score * 100)}%`].filter(Boolean).join(' · ')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
-      </div>
-      <button onClick={() => (tracksFirst ? useTracks() : use(best))} disabled={row.state === 'searching'}>
-        {best || tracksFirst ? t('sugg.use') : t('sugg.pick')}
+    <nav class="library" aria-label={t('lib.toFix')}>
+      <button type="button" class={`btn btn-primary lib-new ${creating ? 'active' : ''}`} onClick={onNew}>
+        <Plus size={16} strokeWidth={2} aria-hidden="true" />
+        {t('lib.new')}
       </button>
-    </li>
+
+      <div class="lib-head">
+        <span>{t('lib.toFix')}</span>
+        {canList && (
+          <button type="button" class="icon-btn" title={t('sugg.refresh')} aria-label={t('sugg.refresh')} onClick={reload} disabled={loading}>
+            <RefreshCw size={16} strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
+      {!canList && <p class="lib-empty">{client.session.isAdmin ? t('lib.noNative') : t('lib.adminOnly')}</p>}
+      {canList && error ? (
+        <p class="lib-empty">
+          {t('sugg.loadError', { message: describeError(error).message })}{' '}
+          <button type="button" class="btn-text" onClick={reload}>
+            {t('common.retry')}
+          </button>
+        </p>
+      ) : null}
+      {canList && !error && !rows && <p class="lib-empty">{t('sugg.checking')}</p>}
+      {canList && rows && rows.length === 0 && <p class="lib-empty">{t('lib.nothing')}</p>}
+      {rows && rows.length > 0 && (
+        <ul class="lib-list">
+          {rows.map((r) => {
+            const p = proposal(r)
+            const active = r.missing.albumId === activeAlbumId
+            return (
+              <li key={r.missing.albumId || r.missing.album}>
+                <button
+                  type="button"
+                  class={`lib-row ${active ? 'active' : ''} ${r.state === 'searching' ? 'is-busy' : ''}`}
+                  onClick={() => onOpen(prefillFor(r))}
+                  aria-current={active ? 'true' : undefined}
+                >
+                  <Cover client={client} id={r.missing.albumId ? `al-${r.missing.albumId}` : undefined} label={r.missing.album} size={40} />
+                  <span class="lib-text">
+                    <span class="lib-name">{r.missing.album || t('sugg.noAlbum')}</span>
+                    <span class="lib-meta">
+                      {[r.missing.artist, tn('n.missingTracks', r.missing.tracks.length)].filter(Boolean).join(' · ')}
+                    </span>
+                    <span class={`lib-meta ${p.warn ? 'warn' : ''}`}>{p.text}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </nav>
   )
 }
 

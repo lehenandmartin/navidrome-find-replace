@@ -1,3 +1,4 @@
+import { ArrowRight, Layers, TextSearch } from 'lucide-preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { Navidrome } from '../api/client'
 import { findAcrossLibrary } from '../api/trackSearch'
@@ -5,9 +6,9 @@ import { formatDuration, formatsOf } from '../core/mappers'
 import { activePairs, matchAlbums, overridePair, type PairReason, type TrackPair } from '../core/matching'
 import { coverage, type MultiMatch, type RankedCandidate } from '../core/trackmatch'
 import type { AlbumSummary, Replacement, Track } from '../core/types'
-import { AlbumCard, SearchBox } from './SearchBox'
+import { AlbumRow, Picked, SearchBox } from './SearchBox'
 import { t, tn } from '../i18n'
-import { Badge, ErrorBox, ProgressBar } from './util'
+import { ErrorBox, PageHead, ProgressBar } from './util'
 
 export interface AlbumPrefill {
   oldAlbum: AlbumSummary
@@ -21,9 +22,10 @@ interface Props {
   client: Navidrome
   prefill?: AlbumPrefill | null
   onPreview: (pairs: Replacement[], label: string) => void
+  onBack: () => void
 }
 
-export function AlbumMode({ client, prefill, onPreview }: Props) {
+export function AlbumMode({ client, prefill, onPreview, onBack }: Props) {
   const [oldAlbum, setOldAlbum] = useState<AlbumSummary | null>(prefill?.oldAlbum ?? null)
   const [newAlbum, setNewAlbum] = useState<AlbumSummary | null>(prefill?.newAlbum ?? null)
   const [multi, setMulti] = useState<MultiMatch | null>(prefill?.multi ?? null)
@@ -81,71 +83,82 @@ export function AlbumMode({ client, prefill, onPreview }: Props) {
   const ranked = useMemo(() => new Map([...(multi?.candidates.values() ?? [])].flat().map((c) => [c.track.id, c])), [multi])
   const showTable = pairs.length > 0 && (multi || newTracks)
 
+  const missingCount = pairs.filter((p) => p.old.missing).length
+
   return (
-    <section class="stack">
-      <div class="grid2">
-        <div class="stack">
-          <h3>{t('album.old')}</h3>
-          {oldAlbum ? (
-            <AlbumCard client={client} album={{ ...oldAlbum, formats: oldTracks ? formatsOf(oldTracks) : undefined }} onClear={() => setOldAlbum(null)} />
-          ) : (
-            <SearchBox client={client} kind="album" label={t('album.oldLabel')} includeMissing onPick={(r) => r.kind === 'album' && setOldAlbum(r.album)} />
-          )}
-        </div>
-        <div class="stack">
-          <h3>{t('album.new')}</h3>
-          {newAlbum ? (
-            <AlbumCard client={client} album={{ ...newAlbum, formats: newTracks ? formatsOf(newTracks) : undefined }} onClear={() => setNewAlbum(null)} />
-          ) : multi ? (
-            <div class="picked">
+    <section class="page">
+      <PageHead title={t('album.title')} lead={t('album.lead')} onBack={onBack} />
+      <div class="pick-grid">
+        {oldAlbum ? (
+          <Picked label={t('album.oldLabel')} onClear={() => setOldAlbum(null)}>
+            <AlbumRow client={client} album={{ ...oldAlbum, formats: oldTracks ? formatsOf(oldTracks) : undefined }} />
+          </Picked>
+        ) : (
+          <SearchBox client={client} kind="album" label={t('album.oldLabel')} includeMissing onPick={(r) => r.kind === 'album' && setOldAlbum(r.album)} />
+        )}
+        <span class="pick-arrow" aria-hidden="true">
+          <ArrowRight size={18} strokeWidth={1.5} />
+        </span>
+        {newAlbum ? (
+          <Picked label={t('album.newLabel')} onClear={() => setNewAlbum(null)}>
+            <AlbumRow client={client} album={{ ...newAlbum, formats: newTracks ? formatsOf(newTracks) : undefined }} />
+          </Picked>
+        ) : multi ? (
+          <Picked label={t('album.newLabel')} onClear={() => setMulti(null)}>
+            <div class="media">
+              <span class="cover" style={{ width: 40, height: 40 }}>
+                <Layers size={18} strokeWidth={1.5} aria-hidden="true" />
+              </span>
               <div class="media-text">
                 <div class="media-title">{t('album.multiTitle', { albums: tn('n.albums', multiAlbums.length) })}</div>
                 <div class="media-sub">{multiAlbums.join(' · ')}</div>
               </div>
-              <button type="button" class="link" onClick={() => setMulti(null)}>
-                {t('common.change')}
-              </button>
             </div>
-          ) : (
-            <>
-              <SearchBox client={client} kind="album" label={t('album.newLabel')} onPick={(r) => r.kind === 'album' && setNewAlbum(r.album)} />
-              {oldTracks && oldTracks.length > 0 && (
-                <div class="stack">
-                  <button type="button" onClick={searchTracks} disabled={!!searching}>
-                    {t('album.searchTracks')}
-                  </button>
-                  <p class="fine">{t('album.searchTracksHint')}</p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+          </Picked>
+        ) : (
+          <SearchBox client={client} kind="album" label={t('album.newLabel')} onPick={(r) => r.kind === 'album' && setNewAlbum(r.album)} />
+        )}
       </div>
+
+      {!newAlbum && !multi && oldTracks && oldTracks.length > 0 && (
+        <div class="panel fav-panel">
+          <TextSearch size={18} strokeWidth={1.5} aria-hidden="true" />
+          <div class="stack">
+            <p class="small">{t('album.searchTracksHint')}</p>
+            <button type="button" class="btn btn-quiet small" onClick={searchTracks} disabled={!!searching} style={{ justifySelf: 'start' }}>
+              {t('album.searchTracks')}
+            </button>
+          </div>
+        </div>
+      )}
       {!client.hasNative && <p class="fine">{t('album.nativeOnly')}</p>}
       {searching && <ProgressBar label={t('album.searchingTracks')} done={searching.done} total={searching.total} />}
       <ErrorBox error={error} />
 
-      {oldAlbum && newAlbum && oldAlbum.id === newAlbum.id && <div class="notice notice-warn">{t('album.same')}</div>}
-      {multi && coverage(multi.pairs).found === 0 && <div class="notice notice-warn">{t('album.noTrackFound')}</div>}
+      {oldAlbum && newAlbum && oldAlbum.id === newAlbum.id && <p class="field-warn">{t('album.same')}</p>}
+      {multi && coverage(multi.pairs).found === 0 && <p class="field-warn">{t('album.noTrackFound')}</p>}
 
       {showTable && (
         <>
-          <div class="summary-line">
-            {counts.ok ? <Badge kind="ok">{tn('n.matches', counts.ok)}</Badge> : null}
-            {counts.uncertain ? <Badge kind="warn">{tn('n.toCheck', counts.uncertain)}</Badge> : null}
-            {counts.unmatched ? <Badge kind="error">{tn('n.unmatched', counts.unmatched)}</Badge> : null}
-            {counts.manual ? <Badge kind="info">{tn('n.manual', counts.manual)}</Badge> : null}
-            {counts.skipped ? <Badge kind="muted">{tn('n.skipped', counts.skipped)}</Badge> : null}
+          <div class="summary">
+            {counts.ok ? <span>{tn('n.matches', counts.ok)}</span> : null}
+            {counts.uncertain ? <span class="warn">{tn('n.toCheck', counts.uncertain)}</span> : null}
+            {counts.unmatched ? <span class="error">{tn('n.unmatched', counts.unmatched)}</span> : null}
+            {counts.manual ? <span>{tn('n.manual', counts.manual)}</span> : null}
+            {counts.skipped ? <span>{tn('n.skipped', counts.skipped)}</span> : null}
+            {missingCount > 0 && <span class="muted">{tn('n.missingTracks', missingCount)}</span>}
           </div>
-          <PairTable
+          <PairList
             pairs={pairs}
             candidatesFor={(p) => (multi ? (multi.candidates.get(p.old.id) ?? []).map((c) => c.track) : newTracks!)}
             label={(c) => (multi ? multiLabel(c, ranked.get(c.id)) : `${trackPos(c, newTracks!)}. ${c.title} ${formatDuration(c.duration)}`)}
             onChange={setPairs}
           />
-          <div class="actions">
+          <div class="page-foot">
+            <span />
             <button
-              class="primary"
+              type="button"
+              class="btn btn-primary"
               disabled={active.length === 0}
               onClick={() => onPreview(active, `${oldAlbum!.name} → ${multi ? t('album.severalReleases') : newAlbum!.name}`)}
             >
@@ -169,7 +182,7 @@ function multiLabel(c: Track, r?: RankedCandidate): string {
   return `${c.title} — ${meta.join(' · ')}`
 }
 
-interface PairTableProps {
+interface PairListProps {
   pairs: TrackPair[]
   /** Replacement options for one row: the new album's tracks, or that track's own candidates. */
   candidatesFor: (p: TrackPair) => Track[]
@@ -177,61 +190,59 @@ interface PairTableProps {
   onChange: (p: TrackPair[]) => void
 }
 
-function PairTable({ pairs, candidatesFor, label, onChange }: PairTableProps) {
+/** One row per old track: number, title, arrow, replacement picker, and a note when it needs a look. */
+function PairList({ pairs, candidatesFor, label, onChange }: PairListProps) {
   const oldTracks = pairs.map((p) => p.old)
   return (
-    <div class="table-wrap">
-      <table class="pairs">
-        <thead>
-          <tr>
-            <th>{t('pairs.old')}</th>
-            <th>{t('pairs.status')}</th>
-            <th>{t('pairs.new')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pairs.map((p, i) => {
-            const options = candidatesFor(p)
-            return (
-              <tr key={p.old.id} class={`row-${p.status}`}>
-                <td>
-                  <span class="num">{trackPos(p.old, oldTracks)}</span> {p.old.title}
-                  <span class="dim"> {formatDuration(p.old.duration)}</span>
-                  {p.old.missing && <Badge kind="error">{t('common.missing')}</Badge>}
-                </td>
-                <td>
-                  <StatusBadge pair={p} />
-                </td>
-                <td>
-                  <select
-                    aria-label={t('pairs.replacementFor', { title: p.old.title })}
-                    value={p.new?.id ?? ''}
-                    onChange={(e) => {
-                      const id = e.currentTarget.value
-                      const next = [...pairs]
-                      next[i] = overridePair(p, options.find((c) => c.id === id) ?? null)
-                      onChange(next)
-                    }}
-                  >
-                    <option value="">{t('pairs.skip')}</option>
-                    {options.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {label(c)}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <ol class="pairs">
+      {pairs.map((p, i) => {
+        const options = candidatesFor(p)
+        const note = noteFor(p)
+        return (
+          <li key={p.old.id} class={`pair ${p.status === 'skipped' ? 'is-skipped' : ''}`}>
+            <span class="pair-num">{trackPos(p.old, oldTracks)}</span>
+            <span class="pair-old">
+              <span class="media-title">
+                {p.old.title}
+                {p.old.missing && <span class="tag-missing">{t('common.missing')}</span>}
+              </span>
+              <span class="media-sub">{formatDuration(p.old.duration)}</span>
+            </span>
+            <ArrowRight class="pair-arrow" size={16} strokeWidth={1.5} aria-hidden="true" />
+            <select
+              aria-label={t('pairs.replacementFor', { title: p.old.title })}
+              value={p.new?.id ?? ''}
+              onChange={(e) => {
+                const id = e.currentTarget.value
+                const next = [...pairs]
+                next[i] = overridePair(p, options.find((c) => c.id === id) ?? null)
+                onChange(next)
+              }}
+            >
+              <option value="">{t('pairs.skip')}</option>
+              {options.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {label(c)}
+                </option>
+              ))}
+            </select>
+            {note && <span class={`pair-note ${p.status === 'unmatched' ? 'error' : ''}`}>{note}</span>}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
+/** Only pairs that need a look get a note; a good match stays silent. */
+function noteFor(p: TrackPair): string {
+  if (p.status === 'uncertain') return reasonText(p.reason)
+  if (p.status === 'unmatched') return t('reason.none')
+  return ''
+}
+
 function reasonText(r: PairReason | undefined): string {
-  if (!r) return ''
+  if (!r) return t('status.uncertain')
   switch (r.code) {
     case 'position':
       return t('reason.position', { d1: r.d1, t1: r.t1, d2: r.d2, t2: r.t2 })
@@ -245,26 +256,5 @@ function reasonText(r: PairReason | undefined): string {
       return t('reason.live')
     case 'duration':
       return t('reason.duration', { seconds: r.seconds })
-  }
-}
-
-function StatusBadge({ pair }: { pair: TrackPair }) {
-  switch (pair.status) {
-    case 'ok':
-      return <Badge kind="ok">{t('status.ok')}</Badge>
-    case 'uncertain': {
-      const reason = reasonText(pair.reason)
-      return (
-        <span title={reason}>
-          <Badge kind="warn">{t('status.uncertain')}</Badge> <span class="dim small">{reason}</span>
-        </span>
-      )
-    }
-    case 'unmatched':
-      return <Badge kind="error">{t('status.unmatched')}</Badge>
-    case 'manual':
-      return <Badge kind="info">{t('status.manual')}</Badge>
-    case 'skipped':
-      return <Badge kind="muted">{t('status.skipped')}</Badge>
   }
 }

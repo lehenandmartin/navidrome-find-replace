@@ -8,7 +8,9 @@ import type { PlaylistInfo, Replacement, Track } from '../core/types'
 import { applyChanges, favoritesToTransfer, handledOldIds, isEditable, type ApplyReport } from '../core/workflow'
 import { markHandled } from './handled'
 import { t, tn } from '../i18n'
-import { Badge, ErrorBox, ProgressBar } from './util'
+import { ArrowRight, ChevronDown, Star } from 'lucide-preact'
+import { Cover } from './Cover'
+import { ErrorBox, PageHead, ProgressBar } from './util'
 
 interface Props {
   client: Navidrome
@@ -33,6 +35,7 @@ export function Impact({ client, pairs, label, onBack, onDone }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [dedupe, setDedupe] = useState<Set<string>>(new Set())
   const [confirming, setConfirming] = useState(false)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
   /** New tracks to add to the favorites (null while checking). */
   const [favorites, setFavorites] = useState<string[] | null>(null)
@@ -156,133 +159,135 @@ export function Impact({ client, pairs, label, onBack, onDone }: Props) {
     return x ? `${x.title}${x.album ? ` (${x.album})` : ''}` : id
   }
 
-  /** Track cell: title, then album · year · format, so two releases of one album stay distinguishable. */
+  /** A track as two lines: title, then album · year · format · duration, so two releases stay distinguishable. */
   const trackCell = (id: string) => {
     const x = byId.get(id)
-    if (!x) return <span class="dim">{id}</span>
+    if (!x) return <span class="muted">{id}</span>
     return (
-      <>
-        {x.title} {x.missing && <Badge kind="error">{t('common.missing')}</Badge>}
-        <div class="dim small">{[x.album, x.year, x.suffix?.toUpperCase(), formatDuration(x.duration)].filter(Boolean).join(' · ')}</div>
-      </>
+      <span class="pair-old">
+        <span class="media-title">
+          {x.title}
+          {x.missing && <span class="tag-missing">{t('common.missing')}</span>}
+        </span>
+        <span class="media-sub">{[x.album, x.year, x.suffix?.toUpperCase(), formatDuration(x.duration)].filter(Boolean).join(' · ')}</span>
+      </span>
     )
   }
 
+  const scannedLine = scan
+    ? [
+        tn('impact.scanned', scan.scanned),
+        scan.excluded.notOwned > 0 ? tn('impact.notOwned', scan.excluded.notOwned) : '',
+        scan.excluded.readonly > 0 ? tn('impact.readonly', scan.excluded.readonly) : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : undefined
+
   return (
-    <section class="stack">
-      <div class="row-between">
-        <h2>{t('impact.title', { label })}</h2>
-        <button class="link" onClick={onBack} disabled={applying}>
-          {t('common.back')}
-        </button>
-      </div>
+    <section class="page">
+      <PageHead title={label} lead={scannedLine} back={t('impact.back')} onBack={onBack} />
       {progress && <ProgressBar {...progress} />}
       <ErrorBox error={error} />
 
       {scan && (
         <>
-          <p>
-            {tn('impact.scanned', scan.scanned)}{' '}
-            {scan.excluded.notOwned > 0 && <>{tn('impact.notOwned', scan.excluded.notOwned)} </>}
-            {scan.excluded.readonly > 0 && <>{tn('impact.readonly', scan.excluded.readonly)} </>}
-          </p>
-
           {scan.readErrors.length > 0 && (
-            <div class="notice notice-warn">
+            <div class="notice">
               <strong>{tn('impact.readErrors', scan.readErrors.length)}</strong>
-              <ul>
-                {scan.readErrors.map((e) => (
-                  <li key={e.playlist.id}>
-                    {e.playlist.name}: {e.message} {e.detail && <span class="dim">{e.detail}</span>}
-                  </li>
-                ))}
-              </ul>
+              {scan.readErrors.map((e) => (
+                <p key={e.playlist.id}>
+                  {e.playlist.name} : {e.message} {e.detail && <span class="muted">{e.detail}</span>}
+                </p>
+              ))}
             </div>
           )}
 
           {scan.changes.length === 0 ? (
-            <div class="notice notice-ok">{favorites?.length ? t('impact.nonePlaylists') : t('impact.none')}</div>
+            <p class="notice">{favorites?.length ? t('impact.nonePlaylists') : t('impact.none')}</p>
           ) : (
-            <ul class="impact">
-              {scan.changes.map((c) => (
-                <li key={c.playlistId} class="card">
-                  <label class="check">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(c.playlistId)}
-                      onChange={(e) => setSelected(toggle(selected, c.playlistId, e.currentTarget.checked))}
-                      disabled={applying}
-                    />
-                    <strong>{c.name}</strong> <Badge kind="info">{tn('n.occurrences', c.occurrences.length)}</Badge>
-                    <span class="dim small"> {t('impact.inTotal', { tracks: tn('n.tracks', c.originalIds.length) })}</span>
-                  </label>
-                  <details>
-                    <summary>{t('impact.details')}</summary>
-                    <table class="occ">
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>{t('impact.colOld')}</th>
-                          <th>{t('impact.colNew')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {c.occurrences.map((o) => (
-                          <tr key={o.position}>
-                            <td class="num">{o.position}</td>
-                            <td>{trackCell(o.oldId)}</td>
-                            <td>{trackCell(o.newId)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </details>
-                  {c.duplicateIds.length > 0 && (
-                    <div class="notice notice-warn">
-                      {t('impact.duplicates', { n: c.duplicateIds.length, titles: c.duplicateIds.map(title).join(', ') })}
-                      <label class="check">
-                        <input
-                          type="checkbox"
-                          checked={dedupe.has(c.playlistId)}
-                          onChange={(e) => setDedupe(toggle(dedupe, c.playlistId, e.currentTarget.checked))}
-                          disabled={applying}
-                        />
-                        {tn('impact.dedupe', c.originalIds.length - c.dedupedIds.length)}
-                      </label>
+            <ul class="list impact">
+              {scan.changes.map((c) => {
+                const open = expanded.has(c.playlistId)
+                return (
+                  <li key={c.playlistId} class="list-row">
+                    <label class="check">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(c.playlistId)}
+                        onChange={(e) => setSelected(toggle(selected, c.playlistId, e.currentTarget.checked))}
+                        disabled={applying}
+                        aria-label={c.name}
+                      />
+                    </label>
+                    <div class="list-main with-cover static">
+                      <Cover client={client} id={`pl-${c.playlistId}`} label={c.name} size={40} />
+                      <span class="list-text">
+                        <span class="list-title">{c.name}</span>
+                        <span class="list-tracks">
+                          <span class="num">{tn('n.occurrences', c.occurrences.length)}</span> · {t('impact.inTotal', { tracks: tn('n.tracks', c.originalIds.length) })}
+                        </span>
+                      </span>
                     </div>
-                  )}
-                </li>
-              ))}
+                    <button type="button" class="btn-text quiet" aria-expanded={open} onClick={() => setExpanded(toggle(expanded, c.playlistId, !open))}>
+                      {t('impact.details')}
+                      <ChevronDown size={16} strokeWidth={1.5} style={{ transform: open ? 'rotate(180deg)' : undefined }} aria-hidden="true" />
+                    </button>
+                    {open && (
+                      <ol class="occ">
+                        {c.occurrences.map((o) => (
+                          <li key={o.position}>
+                            <span class="pair-num">{o.position}</span>
+                            {trackCell(o.oldId)}
+                            <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                            {trackCell(o.newId)}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {c.duplicateIds.length > 0 && (
+                      <div class="dup">
+                        <p class="field-warn">{t('impact.duplicates', { n: c.duplicateIds.length, titles: c.duplicateIds.map(title).join(', ') })}</p>
+                        <label class="check small">
+                          <input
+                            type="checkbox"
+                            checked={dedupe.has(c.playlistId)}
+                            onChange={(e) => setDedupe(toggle(dedupe, c.playlistId, e.currentTarget.checked))}
+                            disabled={applying}
+                          />
+                          {tn('impact.dedupe', c.originalIds.length - c.dedupedIds.length)}
+                        </label>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
 
           {favorites === null && <p class="fine">{t('fav.checking')}</p>}
           {favorites && favorites.length > 0 && (
-            <div class="card stack">
-              <div>
-                <strong>★ {t('fav.title')}</strong> <span class="dim">{tn('fav.body', favorites.length)}</span>
+            <div class="panel fav-panel">
+              <Star size={18} strokeWidth={1.5} aria-hidden="true" />
+              <div class="stack">
+                <span>
+                  <strong>{t('fav.title')}</strong> <span class="muted">{tn('fav.body', favorites.length)}</span>
+                </span>
+                <label class="check small">
+                  <input
+                    type="checkbox"
+                    checked={transferFavorites}
+                    onChange={(e) => setTransferFavorites(e.currentTarget.checked)}
+                    disabled={applying}
+                  />
+                  {tn('fav.option', favorites.length)}
+                </label>
               </div>
-              <label class="check">
-                <input
-                  type="checkbox"
-                  checked={transferFavorites}
-                  onChange={(e) => setTransferFavorites(e.currentTarget.checked)}
-                  disabled={applying}
-                />
-                {tn('fav.option', favorites.length)}
-              </label>
             </div>
           )}
 
-          {hasWork && favorites !== null && !confirming && (
-            <div class="actions">
-              <button class="primary" onClick={() => setConfirming(true)}>
-                {chosen.length > 0 ? t('impact.apply', { playlists: tn('n.playlists', chosen.length) }) : t('impact.applyFavorites')}
-              </button>
-            </div>
-          )}
-          {confirming && (
-            <div class="card confirm">
+          {confirming ? (
+            <div class="confirm">
               {chosen.length > 0 && (
                 <p>
                   <strong>
@@ -292,19 +297,29 @@ export function Impact({ client, pairs, label, onBack, onDone }: Props) {
               )}
               {favToAdd.length > 0 && (
                 <p>
-                  <strong>★ {tn('impact.confirmFavorites', favToAdd.length)}</strong>
+                  <strong>{tn('impact.confirmFavorites', favToAdd.length)}</strong>
                 </p>
               )}
-              {chosen.length > 0 && <p>{t('impact.confirmBody')}</p>}
-              <div class="actions">
-                <button class="primary" onClick={apply} disabled={applying}>
+              {chosen.length > 0 && <p class="small">{t('impact.confirmBody')}</p>}
+              <div class="inline-row">
+                <button type="button" class="btn btn-primary" onClick={apply} disabled={applying}>
                   {applying ? t('impact.applying') : t('impact.yesApply')}
                 </button>
-                <button onClick={() => setConfirming(false)} disabled={applying}>
+                <button type="button" class="btn btn-quiet" onClick={() => setConfirming(false)} disabled={applying}>
                   {t('common.cancel')}
                 </button>
               </div>
             </div>
+          ) : (
+            hasWork &&
+            favorites !== null && (
+              <div class="page-foot">
+                <span />
+                <button type="button" class="btn btn-primary" onClick={() => setConfirming(true)}>
+                  {chosen.length > 0 ? t('impact.apply', { playlists: tn('n.playlists', chosen.length) }) : t('impact.applyFavorites')}
+                </button>
+              </div>
+            )
           )}
         </>
       )}

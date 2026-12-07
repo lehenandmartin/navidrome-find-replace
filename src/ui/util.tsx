@@ -1,13 +1,13 @@
+import { ArrowLeft } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import { describeError } from '../core/errors'
-import type { Navidrome } from '../api/client'
 import { detectLocale, getLocale, LOCALES, setLocale, t, type Locale } from '../i18n'
 
 export function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
+    const id = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(id)
   }, [value, ms])
   return v
 }
@@ -21,24 +21,6 @@ export function download(filename: string, text: string, type = 'application/jso
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-export function Cover({ client, id, size = 48 }: { client: Navidrome; id?: string; size?: number }) {
-  const [failed, setFailed] = useState(false)
-  const src = client.coverUrl(id, size * 2)
-  if (!src || failed) return <span class="cover cover-empty" style={{ width: size, height: size }} aria-hidden="true" />
-  return (
-    <img
-      class="cover"
-      src={src}
-      width={size}
-      height={size}
-      alt=""
-      loading="lazy"
-      referrerpolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  )
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
@@ -57,7 +39,7 @@ export function ProgressBar({ label, done, total }: { label: string; done: numbe
   return (
     <div class="progress" role="status">
       <div class="progress-label">
-        {label} {total > 0 && `(${done}/${total})`}
+        {label} {total > 0 && <span class="num">{done} / {total}</span>}
       </div>
       <div class="progress-track">
         <div class="progress-fill" style={{ width: `${pct}%` }} />
@@ -66,11 +48,21 @@ export function ProgressBar({ label, done, total }: { label: string; done: numbe
   )
 }
 
-export function Badge({ kind, children }: { kind: 'ok' | 'warn' | 'error' | 'info' | 'muted'; children: preact.ComponentChildren }) {
-  return <span class={`badge badge-${kind}`}>{children}</span>
+/** Title of a page, with the way back to where it was opened from. */
+export function PageHead({ title, lead, back, onBack }: { title: string; lead?: string; back?: string; onBack: () => void }) {
+  return (
+    <header class="page-head">
+      <button type="button" class="btn-text back-always" onClick={onBack}>
+        <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+        {back ?? t('start.title')}
+      </button>
+      <h1>{title}</h1>
+      {lead && <p class="lead">{lead}</p>}
+    </header>
+  )
 }
 
-/** Language picker, shown on the sign-in page and in the top bar. */
+/** Language picker, shown on the sign-in page and in the account menu. */
 export function LanguageSelect() {
   return (
     <label class="lang">

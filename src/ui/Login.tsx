@@ -2,6 +2,8 @@ import { useState } from 'preact/hooks'
 import type { Navidrome } from '../api/client'
 import { login } from '../api/login'
 import { t, type Key } from '../i18n'
+import { Code } from 'lucide-preact'
+import { Brand, REPO_URL } from './Brand'
 import { ErrorBox, LanguageSelect } from './util'
 
 const LAST_SERVER_KEY = 'navidrome-find-replace.lastServer'
@@ -45,17 +47,14 @@ export function Login({ onLogin }: { onLogin: (c: Navidrome, warning?: Key) => v
 
   return (
     <main class="login">
-      <div class="row-between login-head">
-        <div>
-          <h1>{t('app.title')}</h1>
-          <p class="subtitle">{t('app.subtitle')}</p>
-        </div>
+      <div class="login-top">
+        <Brand />
         <LanguageSelect />
       </div>
-      <p class="lead">{t('login.lead')}</p>
-      <form onSubmit={submit} class="card stack">
-        <label>
-          {t('login.server')}
+      <h1 class="login-title">{t('login.lead')}</h1>
+      <form onSubmit={submit} class="panel stack">
+        <label class="field">
+          <span class="row-label">{t('login.server')}</span>
           <input
             type="text"
             inputMode="url"
@@ -68,20 +67,24 @@ export function Login({ onLogin }: { onLogin: (c: Navidrome, warning?: Key) => v
             autoComplete="url"
           />
         </label>
-        <label>
-          {t('login.username')}
+        <label class="field">
+          <span class="row-label">{t('login.username')}</span>
           <input value={username} onInput={(e) => setUsername(e.currentTarget.value)} required autoComplete="username" autoCapitalize="none" />
         </label>
-        <label>
-          {t('login.password')}
+        <label class="field">
+          <span class="row-label">{t('login.password')}</span>
           <input name="password" type="password" required autoComplete="current-password" />
         </label>
-        <button type="submit" class="primary" disabled={busy}>
+        <button type="submit" class="btn btn-primary btn-wide" disabled={busy}>
           {busy ? t('login.submitting') : t('login.submit')}
         </button>
         <ErrorBox error={error} />
       </form>
       <p class="fine">{t('login.privacy')}</p>
+      <a class="fine source-link" href={REPO_URL} target="_blank" rel="noreferrer">
+        <Code size={14} strokeWidth={1.5} aria-hidden="true" />
+        {t('acct.source')}
+      </a>
     </main>
   )
 }

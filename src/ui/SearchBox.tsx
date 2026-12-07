@@ -4,7 +4,9 @@ import { formatDuration, formatsOf, trackFromNative } from '../core/mappers'
 import { mapLimit } from '../core/pool'
 import type { AlbumSummary, Track } from '../core/types'
 import { t, tn } from '../i18n'
-import { Badge, Cover, useDebounced } from './util'
+import { Search, X } from 'lucide-preact'
+import { Cover } from './Cover'
+import { useDebounced } from './util'
 
 type Kind = 'album' | 'song'
 type Result = { kind: 'album'; album: AlbumSummary } | { kind: 'song'; track: Track }
@@ -102,10 +104,14 @@ export function SearchBox({ client, kind, label, includeMissing, onPick }: Props
   }
 
   return (
-    <div class="search">
-      <label>
+    <div class="picker">
+      <label class="row-label" for={`${listId}-in`}>
         {label}
+      </label>
+      <div class="search">
+        <Search size={16} strokeWidth={1.5} aria-hidden="true" />
         <input
+          id={`${listId}-in`}
           type="search"
           value={q}
           placeholder={kind === 'album' ? t('search.placeholderAlbum') : t('search.placeholderSong')}
@@ -119,11 +125,11 @@ export function SearchBox({ client, kind, label, includeMissing, onPick }: Props
           aria-autocomplete="list"
           autoComplete="off"
         />
-      </label>
-      {loading && <span class="search-spinner" aria-label={t('common.searching')} />}
+        {loading && <span class="spinner" aria-label={t('common.searching')} />}
+      </div>
       {open && (
-        <ul class="search-results" id={listId} role="listbox">
-          {results.length === 0 && <li class="search-empty">{t('search.noResults')}</li>}
+        <ul class="results" id={listId} role="listbox">
+          {results.length === 0 && <li class="empty">{t('search.noResults')}</li>}
           {results.map((r, i) => (
             <li
               key={(r.kind === 'album' ? r.album.id : r.track.id) + i}
@@ -144,30 +150,34 @@ export function SearchBox({ client, kind, label, includeMissing, onPick }: Props
   )
 }
 
-function AlbumRow({ client, album }: { client: Navidrome; album: AlbumSummary }) {
+function MissingTag() {
+  return <span class="tag-missing">{t('common.missing')}</span>
+}
+
+export function AlbumRow({ client, album }: { client: Navidrome; album: AlbumSummary }) {
   const formats = album.formats ?? formatCache.get(album.id)
   return (
-    <div class="media-row">
-      <Cover client={client} id={album.coverArt} size={40} />
+    <div class="media">
+      <Cover client={client} id={album.coverArt} label={album.name} size={40} />
       <div class="media-text">
         <div class="media-title">
-          {album.name} {album.missing && <Badge kind="error">{t('common.missing')}</Badge>}
+          {album.name}
+          {album.missing && <MissingTag />}
         </div>
-        <div class="media-sub">
-          {[album.artist, album.year, tn('n.tracks', album.songCount), formats?.join(' / ')].filter(Boolean).join(' · ')}
-        </div>
+        <div class="media-sub">{[album.artist, album.year, tn('n.tracks', album.songCount), formats?.join(' / ')].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
   )
 }
 
-function SongRow({ client, track }: { client: Navidrome; track: Track }) {
+export function SongRow({ client, track }: { client: Navidrome; track: Track }) {
   return (
-    <div class="media-row">
-      <Cover client={client} id={track.coverArt} size={40} />
+    <div class="media">
+      <Cover client={client} id={track.coverArt} label={track.album || track.title} size={40} />
       <div class="media-text">
         <div class="media-title">
-          {track.title} {track.missing && <Badge kind="error">{t('common.missing')}</Badge>}
+          {track.title}
+          {track.missing && <MissingTag />}
         </div>
         <div class="media-sub">
           {[track.artist, track.album, track.year, track.suffix?.toUpperCase(), formatDuration(track.duration)].filter(Boolean).join(' · ')}
@@ -177,28 +187,19 @@ function SongRow({ client, track }: { client: Navidrome; track: Track }) {
   )
 }
 
-export function AlbumCard({ client, album, onClear }: { client: Navidrome; album: AlbumSummary; onClear?: () => void }) {
+/** What was picked, in place of its search box; the ✕ goes back to searching. */
+export function Picked({ children, label, onClear }: { children: preact.ComponentChildren; label: string; onClear?: () => void }) {
   return (
-    <div class="picked">
-      <AlbumRow client={client} album={album} />
-      {onClear && (
-        <button type="button" class="link" onClick={onClear}>
-          {t('common.change')}
-        </button>
-      )}
-    </div>
-  )
-}
-
-export function TrackCard({ client, track, onClear }: { client: Navidrome; track: Track; onClear?: () => void }) {
-  return (
-    <div class="picked">
-      <SongRow client={client} track={track} />
-      {onClear && (
-        <button type="button" class="link" onClick={onClear}>
-          {t('common.change')}
-        </button>
-      )}
+    <div class="picker">
+      <span class="row-label">{label}</span>
+      <div class="picked">
+        {children}
+        {onClear && (
+          <button type="button" class="icon-btn" onClick={onClear} title={t('common.change')} aria-label={t('common.change')}>
+            <X size={16} strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
     </div>
   )
 }

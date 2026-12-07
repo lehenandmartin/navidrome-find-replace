@@ -4,7 +4,8 @@ import { backupFileName, serializeBackup, type BackupFile } from '../core/backup
 import { removeAddedFavorites, restoreBackup, type ApplyReport, type FavoritesResult, type RestoreResult } from '../core/workflow'
 import { t, tn } from '../i18n'
 import { unmarkHandled } from './handled'
-import { Badge, download, ErrorBox, ProgressBar } from './util'
+import { CircleCheck, Download, Undo2 } from 'lucide-preact'
+import { download, ErrorBox, ProgressBar } from './util'
 
 export function downloadBackup(b: BackupFile) {
   download(backupFileName(b), serializeBackup(b))
@@ -38,58 +39,78 @@ export function Report({ client, report, handled, onNew }: { client: Navidrome; 
     }
   }
 
-  return (
-    <section class="stack">
-      <h2>{t('report.done')}</h2>
-      <div class="summary-line">
-        <Badge kind="ok">{tn('report.updatedCount', updated.length)}</Badge>
-        {problems.length > 0 && <Badge kind="error">{tn('n.problems', problems.length)}</Badge>}
-        {favAdded.length > 0 && <Badge kind="ok">★ {tn('report.favAdded', favAdded.length)}</Badge>}
-      </div>
-      {report.favorites?.error && <div class="notice notice-error">{t('report.favFailed', { message: report.favorites.error })}</div>}
-      <ul class="results">
-        {report.results.map((r) => (
-          <li key={r.playlistId}>
-            <Badge kind={r.status === 'updated' ? 'ok' : r.status === 'skipped' ? 'warn' : 'error'}>{t(`result.${r.status}`)}</Badge> <strong>{r.name}</strong>
-            {r.status === 'updated' && <span class="dim"> · {tn('report.replaced', r.replaced)}</span>}
-            {r.message && <div class="dim small">{r.message}</div>}
-          </li>
-        ))}
-      </ul>
+  const statusClass = (st: string) => (st === 'updated' || st === 'restored' ? 'ok' : st === 'skipped' || st === 'unchanged' ? 'warn' : 'error')
+  const summary = [
+    tn('report.updatedCount', updated.length),
+    problems.length > 0 ? tn('n.problems', problems.length) : '',
+    favAdded.length > 0 ? tn('report.favAdded', favAdded.length) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
-      <div class="card stack">
-        <h3>{t('report.backupTitle')}</h3>
-        {playlistCount > 0 && <p>{t('report.backupBody', { playlists: tn('n.playlists', playlistCount) })}</p>}
-        <div class="actions">
-          <button onClick={() => downloadBackup(report.backup)} disabled={!canUndo}>
-            {t('report.download')}
-          </button>
-          {!confirmUndo && (
-            <button onClick={() => setConfirmUndo(true)} disabled={!canUndo || !!progress || !!restore || !!favUndone}>
-              {t('report.undo')}
-            </button>
-          )}
+  return (
+    <section class="page page-narrow">
+      <header class="page-head">
+        <div class="done-head">
+          <CircleCheck size={24} strokeWidth={1.5} aria-hidden="true" />
+          <h1>{t('report.done')}</h1>
         </div>
-        {confirmUndo && (
+        <p class="lead">{summary}</p>
+      </header>
+
+      {report.results.length > 0 && (
+        <ul class="list results-list">
+          {report.results.map((r) => (
+            <li key={r.playlistId} class="list-row">
+              <span class="list-text">
+                <span class="list-title">{r.name}</span>
+                {r.status === 'updated' && <span class="list-tracks">{tn('report.replaced', r.replaced)}</span>}
+                {r.message && <span class="list-tracks">{r.message}</span>}
+              </span>
+              <span class={`result-status ${statusClass(r.status)}`}>{t(`result.${r.status}`)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {report.favorites?.error && <div class="notice notice-error">{t('report.favFailed', { message: report.favorites.error })}</div>}
+
+      <div class="panel stack">
+        <h2>{t('report.backupTitle')}</h2>
+        {playlistCount > 0 && <p class="small muted">{t('report.backupBody', { playlists: tn('n.playlists', playlistCount) })}</p>}
+        {confirmUndo ? (
           <div class="confirm">
             {playlistCount > 0 && <p>{t('report.undoConfirm', { playlists: tn('n.playlists', playlistCount) })}</p>}
-            {favAdded.length > 0 && <p>★ {tn('report.undoFavorites', favAdded.length)}</p>}
-            <div class="actions">
-              <button class="primary" onClick={undo}>
+            {favAdded.length > 0 && <p>{tn('report.undoFavorites', favAdded.length)}</p>}
+            <div class="inline-row">
+              <button type="button" class="btn btn-primary" onClick={undo}>
                 {t('report.yesUndo')}
               </button>
-              <button onClick={() => setConfirmUndo(false)}>{t('common.cancel')}</button>
+              <button type="button" class="btn btn-quiet" onClick={() => setConfirmUndo(false)}>
+                {t('common.cancel')}
+              </button>
             </div>
+          </div>
+        ) : (
+          <div class="inline-row">
+            <button type="button" class="btn btn-quiet" onClick={() => downloadBackup(report.backup)} disabled={!canUndo}>
+              <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+              {t('report.download')}
+            </button>
+            <button type="button" class="btn btn-quiet" onClick={() => setConfirmUndo(true)} disabled={!canUndo || !!progress || !!restore || !!favUndone}>
+              <Undo2 size={16} strokeWidth={1.5} aria-hidden="true" />
+              {t('report.undo')}
+            </button>
           </div>
         )}
         {progress && <ProgressBar {...progress} />}
         <ErrorBox error={error} />
-        {restore && <RestoreResults results={restore} />}
+        {restore && <RestoreResults results={restore} statusClass={statusClass} />}
         {favUndone && <FavoritesUndone result={favUndone} />}
       </div>
 
-      <div class="actions">
-        <button class="primary" onClick={onNew}>
+      <div class="page-foot">
+        <span />
+        <button type="button" class="btn btn-primary" onClick={onNew}>
           {t('report.new')}
         </button>
       </div>
@@ -99,20 +120,19 @@ export function Report({ client, report, handled, onNew }: { client: Navidrome; 
 
 export function FavoritesUndone({ result }: { result: FavoritesResult }) {
   if (result.error) return <div class="notice notice-error">{t('report.favRemoveFailed', { message: result.error })}</div>
-  return (
-    <p>
-      <Badge kind="ok">★ {tn('report.favRemoved', result.ids.length)}</Badge>
-    </p>
-  )
+  return <p class="result-status ok">{tn('report.favRemoved', result.ids.length)}</p>
 }
 
-export function RestoreResults({ results }: { results: RestoreResult[] }) {
+export function RestoreResults({ results, statusClass }: { results: RestoreResult[]; statusClass: (s: string) => string }) {
   return (
-    <ul class="results">
+    <ul class="list results-list">
       {results.map((r) => (
-        <li key={r.playlistId}>
-          <Badge kind={r.status === 'failed' ? 'error' : r.status === 'restored' ? 'ok' : 'muted'}>{t(`result.${r.status}`)}</Badge> {r.name}
-          {r.message && <div class="dim small">{r.message}</div>}
+        <li key={r.playlistId} class="list-row">
+          <span class="list-text">
+            <span class="list-title">{r.name}</span>
+            {r.message && <span class="list-tracks">{r.message}</span>}
+          </span>
+          <span class={`result-status ${statusClass(r.status)}`}>{t(`result.${r.status}`)}</span>
         </li>
       ))}
     </ul>

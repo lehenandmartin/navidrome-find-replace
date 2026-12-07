@@ -1,27 +1,21 @@
-import { useEffect, useState } from 'preact/hooks'
+import { Code, LogOut } from 'lucide-preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { Navidrome } from '../api/client'
 import { clearSession, loadSession } from '../api/session'
 import type { Replacement } from '../core/types'
 import type { ApplyReport } from '../core/workflow'
+import { onLocaleChange, t, type Key } from '../i18n'
 import { AlbumMode, type AlbumPrefill } from './AlbumMode'
+import { Brand, REPO_URL } from './Brand'
+import { useHandledScope } from './handled'
 import { Impact } from './Impact'
 import { Login } from './Login'
 import { Report } from './Report'
 import { Restore } from './Restore'
-import { SuggestionsPanel, useSuggestions } from './Suggestions'
+import { Start, type StartChoice } from './Start'
+import { Sidebar, useSuggestions } from './Suggestions'
 import { TrackMode } from './TrackMode'
-import { useHandledScope } from './handled'
-import { onLocaleChange, t, type Key } from '../i18n'
-import { Badge, LanguageSelect } from './util'
-
-type Tab = 'track' | 'album' | 'restore'
-type Stage = { kind: 'build' } | { kind: 'impact'; pairs: Replacement[]; label: string } | { kind: 'report'; report: ApplyReport; handled: string[] }
-
-const TABS: { id: Tab; label: Key }[] = [
-  { id: 'track', label: 'tab.track' },
-  { id: 'album', label: 'tab.album' },
-  { id: 'restore', label: 'tab.restore' },
-]
+import { LanguageSelect } from './util'
 
 export function App() {
   const [client, setClient] = useState<Navidrome | null>(() => {
@@ -46,7 +40,7 @@ export function App() {
 
   return (
     <Workspace
-      // A new session gets a fresh workspace (tabs, suggestions…).
+      // A new session gets a fresh workspace (pages, suggestions…).
       key={`${client.session.serverUrl}|${client.session.username}`}
       client={client}
       warning={warning}
@@ -60,6 +54,11 @@ export function App() {
   )
 }
 
+/** Where a replacement is prepared. */
+type Builder = { kind: 'start' } | { kind: 'track'; n: number } | { kind: 'album'; n: number; prefill: AlbumPrefill | null } | { kind: 'restore'; n: number }
+/** Shown over the builder, which stays mounted so "back" finds it as it was. */
+type Overlay = { kind: 'impact'; pairs: Replacement[]; label: string; n: number } | { kind: 'report'; report: ApplyReport; handled: string[] }
+
 interface WorkspaceProps {
   client: Navidrome
   warning?: Key
@@ -68,85 +67,122 @@ interface WorkspaceProps {
 }
 
 function Workspace({ client, warning, onDismissWarning, onLogout }: WorkspaceProps) {
-  const [tab, setTab] = useState<Tab>('track')
-  const [stage, setStage] = useState<Stage>({ kind: 'build' })
-  const [prefill, setPrefill] = useState<AlbumPrefill | null>(null)
-  const isAdmin = client.session.isAdmin
+  const [builder, setBuilder] = useState<Builder>({ kind: 'start' })
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  // On narrow screens only one side shows: the list of things to fix, or what is open.
+  const [pane, setPane] = useState<'library' | 'main'>('main')
+  const counter = useRef(0)
   useHandledScope(client.session.serverUrl, client.session.username)
-  // Missing files are only listed for administrators, through the native API.
-  const suggestions = useSuggestions(client, isAdmin && client.hasNative)
+  const canList = client.session.isAdmin && client.hasNative
+  const suggestions = useSuggestions(client, canList)
 
-  const preview = (pairs: Replacement[], label: string) => setStage({ kind: 'impact', pairs, label })
+  const show = (b: Builder) => {
+    setBuilder(b)
+    setOverlay(null)
+    setPane('main')
+    window.scrollTo({ top: 0 })
+  }
+  const toStart = () => show({ kind: 'start' })
+  const pick = (c: StartChoice) => show(c === 'album' ? { kind: 'album', n: ++counter.current, prefill: null } : { kind: c, n: ++counter.current })
+  const preview = (pairs: Replacement[], label: string) => {
+    setOverlay({ kind: 'impact', pairs, label, n: ++counter.current })
+    window.scrollTo({ top: 0 })
+  }
+  const activeAlbumId = builder.kind === 'album' && !overlay ? builder.prefill?.oldAlbum.id : undefined
 
   return (
-    <div class="app">
+    <div class="app" data-pane={pane}>
       <header class="topbar">
-        <div class="brand">
-          {t('app.title')} <span class="dim">{t('app.subtitle')}</span>
-        </div>
-        <div class="who">
-          <span class="dim">{client.session.serverUrl.replace(/^https?:\/\//, '')}</span>
-          <span>
-            {client.session.username} {isAdmin && <Badge kind="info">admin</Badge>}
-          </span>
-          <LanguageSelect />
-          <button class="link" onClick={onLogout}>
-            {t('common.signOut')}
-          </button>
-        </div>
+        <Brand />
+        <Account client={client} onLogout={onLogout} />
       </header>
-      <main class="content">
-        {warning && (
-          <div class="notice notice-warn">
-            {t(warning)}{' '}
-            <button class="link" onClick={onDismissWarning}>
-              {t('common.dismiss')}
-            </button>
+      <div class="shell">
+        <Sidebar
+          client={client}
+          state={suggestions}
+          canList={canList}
+          activeAlbumId={activeAlbumId}
+          creating={builder.kind === 'start' && !overlay}
+          onOpen={(prefill) => show({ kind: 'album', n: ++counter.current, prefill })}
+          onNew={toStart}
+        />
+        <main class="main">
+          {warning && (
+            <div class="notice notice-ok" style={{ marginBottom: 20, maxWidth: 960 }}>
+              <span>{t(warning)}</span>
+              <button type="button" class="btn-text quiet" onClick={onDismissWarning}>
+                {t('common.dismiss')}
+              </button>
+            </div>
+          )}
+          <div hidden={!!overlay}>
+            {builder.kind === 'start' && <Start onPick={pick} onBack={() => setPane('library')} />}
+            {builder.kind === 'track' && <TrackMode key={builder.n} client={client} onPreview={preview} onBack={toStart} />}
+            {builder.kind === 'album' && <AlbumMode key={builder.n} client={client} prefill={builder.prefill} onPreview={preview} onBack={toStart} />}
+            {builder.kind === 'restore' && <Restore key={builder.n} client={client} onBack={toStart} />}
           </div>
-        )}
-        {stage.kind === 'build' && (
-          <>
-            <SuggestionsPanel
+          {overlay?.kind === 'impact' && (
+            <Impact
+              key={overlay.n}
               client={client}
-              state={suggestions}
-              onUse={(p) => {
-                setPrefill(p)
-                setTab('album')
+              pairs={overlay.pairs}
+              label={overlay.label}
+              onBack={() => setOverlay(null)}
+              onDone={(report, handled) => {
+                setOverlay({ kind: 'report', report, handled })
+                window.scrollTo({ top: 0 })
               }}
             />
-            <nav class="tabs" role="tablist">
-              {TABS.map((x) => (
-                <button key={x.id} role="tab" aria-selected={tab === x.id} class={tab === x.id ? 'tab active' : 'tab'} onClick={() => setTab(x.id)}>
-                  {t(x.label)}
-                </button>
-              ))}
-            </nav>
-            {tab === 'track' && <TrackMode client={client} onPreview={preview} />}
-            {tab === 'album' && <AlbumMode client={client} prefill={prefill} onPreview={preview} />}
-            {tab === 'restore' && <Restore client={client} />}
-          </>
-        )}
-        {stage.kind === 'impact' && (
-          <Impact
-            client={client}
-            pairs={stage.pairs}
-            label={stage.label}
-            onBack={() => setStage({ kind: 'build' })}
-            onDone={(report, handled) => setStage({ kind: 'report', report, handled })}
-          />
-        )}
-        {stage.kind === 'report' && (
-          <Report
-            client={client}
-            report={stage.report}
-            handled={stage.handled}
-            onNew={() => {
-              setPrefill(null)
-              setStage({ kind: 'build' })
-            }}
-          />
-        )}
-      </main>
+          )}
+          {overlay?.kind === 'report' && <Report client={client} report={overlay.report} handled={overlay.handled} onNew={toStart} />}
+        </main>
+      </div>
     </div>
+  )
+}
+
+/** Who is signed in where, the language, and the way out. */
+function Account({ client, onLogout }: { client: Navidrome; onLogout: () => void }) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  const s = client.session
+  const host = s.serverUrl.replace(/^https?:\/\//, '')
+
+  useEffect(() => {
+    const close = (e: Event) => {
+      const el = ref.current
+      if (el?.open && !el.contains(e.target as Node)) el.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [])
+
+  return (
+    <details class="menu account" ref={ref}>
+      <summary class="account-btn">
+        <span class="avatar" aria-hidden="true">
+          {s.username.slice(0, 1).toUpperCase()}
+        </span>
+        <span class="account-name">{s.username}</span>
+      </summary>
+      <div class="menu-pop account-pop">
+        <div class="account-info">
+          <span class="row-label">{t('acct.server')}</span>
+          <span class="account-host">{host}</span>
+          <span class="muted small">
+            {s.serverVersion ? `Navidrome ${s.serverVersion.split(' ')[0]}` : 'Navidrome'}
+            {s.isAdmin && ' · admin'}
+          </span>
+        </div>
+        <LanguageSelect />
+        <a class="menu-item" href={REPO_URL} target="_blank" rel="noreferrer">
+          <Code size={16} strokeWidth={1.5} aria-hidden="true" />
+          {t('acct.source')}
+        </a>
+        <button type="button" class="menu-item" onClick={onLogout}>
+          <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
+          {t('common.signOut')}
+        </button>
+      </div>
+    </details>
   )
 }
