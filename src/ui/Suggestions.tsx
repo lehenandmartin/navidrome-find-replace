@@ -133,7 +133,10 @@ function proposal(row: Row): { text: string; warn?: boolean } {
   if (row.state === 'error') return { text: t('sugg.failed'), warn: true }
   if (tracksFirst(row)) {
     const tr = row.tracks!
-    return { text: `${t('sugg.tracksFrom', { albums: tn('n.albums', tr.albums.length) })} · ${tr.found}/${tr.total}`, warn: tr.found < tr.total }
+    const partial = tr.found < tr.total ? ` · ${tr.found}/${tr.total}` : ''
+    // One album: name it ("Pure Shores → Saints & Sinners" says more than "tracks from 1 album").
+    if (tr.albums.length === 1) return { text: `→ ${tr.albums[0]}${partial}`, warn: tr.found < tr.total }
+    return { text: `${t('sugg.tracksFrom', { albums: tn('n.albums', tr.albums.length) })}${partial}`, warn: tr.found < tr.total }
   }
   const best = row.candidates[0]
   if (best) return { text: `→ ${best.album.name}${best.album.year ? ` (${best.album.year})` : ''}`, warn: best.score <= 0.8 }

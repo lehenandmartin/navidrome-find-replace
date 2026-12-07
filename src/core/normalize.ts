@@ -85,6 +85,16 @@ export function normalizeTitle(title: string): string {
   return stripPunctuation(baseFold(stripQualifiers(title ?? '', EDITION_WORDS)))
 }
 
+/**
+ * The title without anything in brackets or after a spaced dash: "Starlight (radio edit)" and
+ * "Starlight - Album Version" both give "starlight". Looser than normalizeTitle, so it finds the
+ * album version of a single; callers must still tell the versions apart.
+ */
+export function coreTitle(title: string): string {
+  const core = (title ?? '').replace(/\s*[([{].*$/, '').replace(/\s+[-–—]\s+.*$/, '')
+  return stripPunctuation(baseFold(core))
+}
+
 /** Normalized form of an album name: also drops "Deluxe Edition" and friends. */
 export function normalizeAlbum(name: string): string {
   return stripPunctuation(baseFold(stripQualifiers(name ?? '', [...EDITION_WORDS, ...ALBUM_EDITION_WORDS])))

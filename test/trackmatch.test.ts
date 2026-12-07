@@ -175,3 +175,22 @@ describe('restrictMatch', () => {
     expect(coverage(r.pairs)).toEqual({ found: 1, total: 1, albums: 1 })
   })
 })
+
+describe('radio edits and album versions', () => {
+  it('offers the album version of a single, flagged as a different title', () => {
+    const old = tr("Don't Cha (radio edit)", 'single', { duration: 236 })
+    const albumVersion = tr('Don’t Cha', 'pcd', { duration: 272 })
+    const other = tr('Buttons', 'pcd')
+    const m = matchAcrossAlbums([old], new Map([[old.id, [albumVersion, other]]]), new Map())
+    expect(m.pairs[0]).toMatchObject({ new: albumVersion, status: 'uncertain', reason: { code: 'title' } })
+  })
+
+  it('still prefers an exact title over a different edit', () => {
+    const old = tr('Starlight (radio edit)', 'single', { duration: 220 })
+    const sameEdit = tr('Starlight (radio edit)', 'compil', { duration: 220 })
+    const albumVersion = tr('Starlight', 'player', { duration: 320 })
+    const m = matchAcrossAlbums([old], new Map([[old.id, [albumVersion, sameEdit]]]), new Map())
+    expect(m.pairs[0].new).toBe(sameEdit)
+    expect(m.candidates.get(old.id)!.map((c) => c.track)).toEqual([sameEdit, albumVersion])
+  })
+})

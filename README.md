@@ -12,12 +12,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/album.jpg" alt="An album whose files went missing, listed on the left, paired track by track with its replacement">
+  <img src="docs/screenshots/album.jpg" alt="Singles and compilations replaced by their albums, listed on the left; Dido's Greatest Hits paired with tracks from No Angel and Life for Rent">
 </p>
 
 ---
 
-When you replace an album with another release (a remaster, another edition…), Navidrome gives the new files new track ids, and your playlists keep pointing at the old ones. This tool finds every playlist that uses the old tracks and swaps them for the new ones, in place, after showing you exactly what will change. Do it **before purging missing files** in Navidrome: purging removes the old entries from your playlists.
+When a single gets replaced by the album it ends up on, a best-of by the studio albums, or an old rip by a remaster, Navidrome gives the new files new track ids, and your playlists keep pointing at the old ones. This tool finds every playlist that uses the old tracks and swaps them for the new ones, in place, after showing you exactly what will change. Do it **before purging missing files** in Navidrome: purging removes the old entries from your playlists.
 
 Everything happens in your browser: the page talks directly to your Navidrome server. There is no backend, no analytics, nothing loaded from a CDN. Your password is never stored, and the session ends when you sign out or close the tab.
 
@@ -36,8 +36,8 @@ Everything happens in your browser: the page talks directly to your Navidrome se
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/search.jpg" alt="Replacing one track: the search lists every version, with album, year, format and duration"></td>
-    <td><img src="docs/screenshots/impact.jpg" alt="The preview: each affected playlist, the replaced entries, and the favorites carried over"></td>
+    <td><img src="docs/screenshots/search.jpg" alt="Replacing the radio edit of Starlight: the search lists the single and the album version, with album, year, format and duration"></td>
+    <td><img src="docs/screenshots/impact.jpg" alt="The preview: each affected playlist, the old and new version of every entry, and the favorites carried over"></td>
   </tr>
   <tr>
     <td align="center"><em>Every version of a track, with album, format and duration</em></td>

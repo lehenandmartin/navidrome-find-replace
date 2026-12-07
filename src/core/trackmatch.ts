@@ -6,7 +6,7 @@
  * list of candidates, picked from any album of the same artist.
  */
 import { TITLE_MATCH_THRESHOLD, type TrackPair } from './matching'
-import { normalizeArtist, normalizeTitle, similarity } from './normalize'
+import { coreTitle, normalizeArtist, normalizeTitle, similarity } from './normalize'
 import type { AlbumSummary, Track } from './types'
 
 /** Album release info used for ranking. */
@@ -74,13 +74,16 @@ export function sameArtist(a: Track, b: Track): boolean {
  */
 export function candidatesFor(old: Track, found: Track[], albums: ReadonlyMap<string, AlbumInfo>): RankedCandidate[] {
   const title = normalizeTitle(old.title)
+  const core = coreTitle(old.title)
   const seen = new Set<string>()
   const out: RankedCandidate[] = []
   for (const t of found) {
     if (seen.has(t.id) || t.id === old.id || t.missing || (old.albumId && t.albumId === old.albumId)) continue
     seen.add(t.id)
     const other = normalizeTitle(t.title)
-    if (similarity(title, other) < TITLE_MATCH_THRESHOLD || !sameArtist(old, t)) continue
+    // Same song: close titles, or the same core title (a radio edit and its album version).
+    const sameSong = similarity(title, other) >= TITLE_MATCH_THRESHOLD || (core !== '' && core === coreTitle(t.title))
+    if (!sameSong || !sameArtist(old, t)) continue
     const album = albums.get(t.albumId)
     out.push({
       track: t,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeAlbum, normalizeArtist, normalizeTitle, similarity, titleSimilarity } from '../src/core/normalize'
+import { coreTitle, normalizeAlbum, normalizeArtist, normalizeTitle, similarity, titleSimilarity } from '../src/core/normalize'
 
 describe('normalizeTitle', () => {
   it.each([
@@ -67,5 +67,15 @@ describe('similarity', () => {
   })
   it('titleSimilarity ignores edition qualifiers', () => {
     expect(titleSimilarity('Song (2011 Remaster)', 'song')).toBe(1)
+  })
+})
+
+describe('coreTitle', () => {
+  it('drops every qualifier', () => {
+    expect(coreTitle("Don't Cha (radio edit)")).toBe('don t cha')
+    expect(coreTitle('Starlight - Album Version')).toBe('starlight')
+    expect(coreTitle('Scandalous - StarGate Radio Mix')).toBe('scandalous')
+    expect(coreTitle('Don’t Cha')).toBe('don t cha')
+    expect(coreTitle('Part 1 - The Beginning')).toBe('part 1')
   })
 })
