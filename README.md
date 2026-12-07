@@ -11,15 +11,15 @@
   <a href="https://lehenandmartin.github.io/navidrome-find-replace/"><strong>Open Find &amp; Replace Tracks</strong></a> — runs in your browser, nothing to install
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/album.jpg" alt="An album whose files went missing, listed on the left, paired track by track with its replacement">
+</p>
+
 ---
 
 When you replace an album with another release (a remaster, another edition…), Navidrome gives the new files new track ids, and your playlists keep pointing at the old ones. This tool finds every playlist that uses the old tracks and swaps them for the new ones, in place, after showing you exactly what will change. Do it **before purging missing files** in Navidrome: purging removes the old entries from your playlists.
 
 Everything happens in your browser: the page talks directly to your Navidrome server. There is no backend, no analytics, nothing loaded from a CDN. Your password is never stored, and the session ends when you sign out or close the tab.
-
-<img src="docs/screenshots/search.png" alt="The studio version of Like a Prayer is picked; the replacement search lists the Celebration and Immaculate Collection versions" width="800">
-
-<img src="docs/screenshots/impact.png" alt="Impact preview: three playlists affected, a duplicate warning on Road Trip" width="800">
 
 ## Features
 
@@ -31,6 +31,19 @@ Everything happens in your browser: the page talks directly to your Navidrome se
 - Favorite tracks stay favorites: their new versions are added to your favorites (optional, undone with the rest)
 - Only touches your own playlists; smart playlists are never modified
 - English and French, light and dark themes, works on mobile
+
+### Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/search.jpg" alt="Replacing one track: the search lists every version, with album, year, format and duration"></td>
+    <td><img src="docs/screenshots/impact.jpg" alt="The preview: each affected playlist, the replaced entries, and the favorites carried over"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Every version of a track, with album, format and duration</em></td>
+    <td align="center"><em>What changes in each playlist, before anything is written</em></td>
+  </tr>
+</table>
 
 ## Server requirements
 

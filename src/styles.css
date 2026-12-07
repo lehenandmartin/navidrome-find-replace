@@ -1114,14 +1114,20 @@ button.list-main:hover {
 .pick-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
-  align-items: end;
+  align-items: start;
   gap: 12px;
 }
 .pick-arrow {
   display: grid;
   place-items: center;
-  height: 64px;
+  height: 40px;
+  margin-top: 26px;
   color: var(--muted);
+}
+/* Where a track comes from is what tells versions apart: let it wrap rather than cut it. */
+.results .media-sub,
+.picked .media-sub {
+  white-space: normal;
 }
 
 /* ---------- pairing ---------- */
@@ -1372,6 +1378,7 @@ button.list-main:hover {
   }
   .pick-arrow {
     height: auto;
+    margin-top: 0;
     transform: rotate(90deg);
   }
   .pair {
