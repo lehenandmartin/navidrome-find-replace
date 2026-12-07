@@ -3,7 +3,7 @@
 <h3 align="center">Swap a track, or a whole album, for another release in all your Navidrome playlists, right from your browser.</h3>
 
 <p align="center">
-  <img src="https://img.shields.io/github/license/lehenandmartin/navidrome-find-replace" alt="License">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/TypeScript%20%2B%20Preact-static%20site-3178C6?logo=typescript&logoColor=white" alt="TypeScript + Preact, static site">
 </p>
 
